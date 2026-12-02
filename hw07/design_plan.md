@@ -140,3 +140,224 @@ Mistakes Claude made in the prototype charts:
 5. **Option 2 mixes units.** The bar labels say "$1.57B" while the axis says "$1,500M"; Week 11's declutter guidance asks for one readable unit.
 6. **Option 2 flattens Retail.** Retail's bars ($41.5M and $44.2M) are tiny next to UHNW's $1.57B on a shared axis, the problem Week 11 shows for tiers on one scale. Retail's finding (half its growth from new money) is the most interesting one and the hardest to see. Data labels are needed in the Power BI build.
 7. **Option 1 could use a single accent.** Two colors are allowed, but the steps are already labeled, so the Week 11 preattentive guidance (grey plus one accent) would make market change, the answer, stand out more. In the Power BI build, market change will be the only accent color.
+
+---
+
+## 6. Claude-assisted formatting measure
+
+**What it is:** `Title Bridge` is a measure that writes the insight title of the Page 1 waterfall from the live numbers. It is applied through **Format → General → Title → fx → Field value**, so the title updates whenever the year or risk-profile slicer changes, or when a tier or region bar is clicked. This follows the Week 11 rule that a title should state the insight, not list the fields.
+
+### Claude's draft
+
+I asked Claude for a dynamic title that states how much AUM grew in the selected year and what share came from markets vs. net new money. Claude drafted:
+
+```dax
+Title Bridge =
+VAR yr  = SELECTEDVALUE ( dim_date[year] )
+VAR chg = [Ending AUM] - [Ending AUM LY]
+VAR mkt = [Market Change]
+VAR nf  = [Net Flows]
+RETURN
+IF (
+    chg >= 0 && mkt >= 0 && nf >= 0,
+    yr & " AUM grew " & FORMAT ( chg / 1e9, "$0.00" ) & "B: "
+        & FORMAT ( DIVIDE ( mkt, chg ), "0%" ) & " from markets, "
+        & FORMAT ( DIVIDE ( nf, chg ), "0%" ) & " from net new money",
+    yr & " AUM " & IF ( chg >= 0, "rose ", "fell " )
+        & FORMAT ( ABS ( chg ) / 1e6, "$#,0" ) & "M: markets "
+        & FORMAT ( mkt / 1e6, "+$#,0;-$#,0" ) & "M, net new money "
+        & FORMAT ( nf / 1e6, "+$#,0;-$#,0" ) & "M"
+)
+```
+
+### My final DAX
+
+The same as the draft. I tested it before applying it rather than changing it:
+
+| Filter | Title produced | Check |
+|---|---|---|
+| 2024 | 2024 AUM grew $2.08B: 96% from markets, 4% from net new money | Matches Ending AUM − Ending AUM LY = $2,084.6M; Market Change $2,007.1M ÷ $2,084.6M = 96% |
+| 2021 | 2021 AUM grew $1.88B: 97% from markets, 3% from net new money | Matches the 2021 bridge ($8,130.2M → $10,010.3M) |
+| 2022 | 2022 AUM fell $702M: markets -$778M, net new money +$76M | Down year: switches to dollar amounts |
+| 2024, UHNW clicked | 2024 AUM grew $1.58B: 99% from markets, 1% from net new money | Responds to cross-filtering from the tier chart |
+
+### What I changed and why
+
+1. **`Title Bridge`: kept the down-year branch.** A single "X% from markets, Y% from new money" sentence breaks when AUM falls. In 2022, Market Change (−$778M) is larger than the total change (−$702M), which would give "111% from markets, −11% from new money". Claude's draft already switched to dollar amounts when any part is negative, and I kept that branch after confirming the 2022 output above.
+
+2. **`Title Tier` (the tier chart's title): changed from shares to dollars.** Claude's first draft named the tier with the highest *share* of growth from new money:
+   ```dax
+   VAR topNF    = MAXX ( TOPN ( 1, t, DIVIDE ( [@nf], [@nf] + [@mc] ), DESC ), dim_client[client_tier] )
+   VAR topNFPct = MAXX ( TOPN ( 1, t, DIVIDE ( [@nf], [@nf] + [@mc] ), DESC ), DIVIDE ( [@nf], [@nf] + [@mc] ) )
+   ...  topNF & " got the most from new money (" & FORMAT ( topNFPct, "0%" ) & " of its growth)"
+   ```
+   I changed it to rank tiers by **dollars** of net new money:
+   ```dax
+   VAR topNF    = MAXX ( TOPN ( 1, t, [@nf], DESC ), dim_client[client_tier] )
+   VAR topNFAmt = MAXX ( TOPN ( 1, t, [@nf], DESC ), [@nf] )
+   ...  topNF & " brought in the most new money (" & FORMAT ( topNFAmt / 1e6, "$#,0.0" ) & "M)"
+   ```
+   **Why:** the share version divides by each tier's total change. In a down year like 2022 that denominator is negative or close to zero, so the "share" can exceed 100% or flip sign, and the wrong tier gets named. Dollars are always meaningful and match the bar chart's data labels. For 2024 the final title reads *"UHNW had the largest market change ($1,572M); Retail brought in the most new money ($44.2M)"*, which matches the chart's labels.
+
+### All Claude-assisted formatting measures in the report
+
+`Title Bridge` is documented in detail above. The report uses the same approach for every insight title, the Page 2 subtitle and the dynamic alt text. Each measure below is applied through an **fx** button (Title text, Subtitle, Alt text or a text-box value), so it changes how a visual reads, not the data it shows. All were drafted with Claude and checked against the visuals for 2024 before being applied.
+
+| Page | Measure | Applied to | Purpose |
+|---|---|---|---|
+| 1 | `Title Bridge` | Waterfall: Title (fx) | Insight title: AUM change and the markets vs. new-money split |
+| 1 | `Title Tier` | Tier bar chart: Title (fx) | Insight title: tier with the largest market change and the most new money |
+| 1 | `Title Region` | Region bar chart: Title (fx) | Insight title: region that added the most AUM, and the markets share |
+| 1 | `Alt KPI` | KPI table: Alt text (fx) | Dynamic alt text with the KPI values |
+| 1 | `Alt Bridge` | Waterfall: Alt text (fx) | Dynamic alt text with the four waterfall values |
+| 1 | `Alt Tier` | Tier bar chart: Alt text (fx) | Dynamic alt text listing each tier's values |
+| 1 | `Alt Region` | Region bar chart: Alt text (fx) | Dynamic alt text listing each region's values |
+| 1 | `Alt Year Slicer` | Year slicer: Alt text (fx) | Dynamic alt text naming the selected year |
+| 2 | `Segment Subtitle` | Subtitle text box: dynamic value | Names the drilled-through segment and year (`SELECTEDVALUE`) |
+| 2 | `Title Trend` | AUM trend line: Title (fx) | Insight title: segment AUM at the start and end of the year |
+| 2 | `Title Top 10` | Top 10 clients table: Title (fx) | Insight title: share of segment AUM held by the top 10 clients |
+| 2 | `Alt Segment KPI` | KPI table: Alt text (fx) | Dynamic alt text with the segment KPI values |
+| 2 | `Alt Trend` | AUM trend line: Alt text (fx) | Dynamic alt text with start and end AUM |
+| 2 | `Alt Top 10` | Top 10 clients table: Alt text (fx) | Dynamic alt text naming the largest client and the top 10 total |
+
+#### Page 1: insight titles
+
+```dax
+Title Tier =
+VAR t =
+    ADDCOLUMNS ( VALUES ( dim_client[client_tier] ),
+        "@nf", [Net Flows], "@mc", [Market Change] )
+VAR topMkt    = MAXX ( TOPN ( 1, t, [@mc], DESC ), dim_client[client_tier] )
+VAR topMktAmt = MAXX ( TOPN ( 1, t, [@mc], DESC ), [@mc] )
+VAR topNF     = MAXX ( TOPN ( 1, t, [@nf], DESC ), dim_client[client_tier] )
+VAR topNFAmt  = MAXX ( TOPN ( 1, t, [@nf], DESC ), [@nf] )
+RETURN
+    topMkt & " had the largest market change (" & FORMAT ( topMktAmt / 1e6, "$#,0;-$#,0" )
+        & "M); " & topNF & " brought in the most new money (" & FORMAT ( topNFAmt / 1e6, "$#,0.0" ) & "M)"
+```
+
+```dax
+Title Region =
+VAR t =
+    ADDCOLUMNS ( VALUES ( dim_advisor[region] ), "@chg", [Net Flows] + [Market Change] )
+VAR topR   = MAXX ( TOPN ( 1, t, [@chg], DESC ), dim_advisor[region] )
+VAR topAmt = MAXX ( TOPN ( 1, t, [@chg], DESC ), [@chg] )
+RETURN
+    topR & " added the most AUM (" & FORMAT ( topAmt / 1e6, "$#,0;-$#,0" ) & "M); across regions, "
+        & FORMAT ( DIVIDE ( [Market Change], [Net Flows] + [Market Change] ), "0%" )
+        & " of the change came from markets"
+```
+
+#### Page 1: dynamic alt text
+
+```dax
+Alt KPI =
+"KPI table for " & SELECTEDVALUE ( dim_date[year] ) & ": Ending AUM "
+    & FORMAT ( [Ending AUM], "$#,0" ) & ", " & FORMAT ( [AUM YoY %], "0.0%" )
+    & " vs prior year; Net Flows " & FORMAT ( [Net Flows], "$#,0;-$#,0" )
+    & "; Market Change " & FORMAT ( [Market Change], "$#,0;-$#,0" )
+    & "; Organic Growth Rate " & FORMAT ( [Organic Growth Rate], "0.0%" ) & "."
+```
+
+```dax
+Alt Bridge =
+"Waterfall chart of " & SELECTEDVALUE ( dim_date[year] ) & " AUM. Beginning AUM "
+    & FORMAT ( [Ending AUM LY] / 1e6, "$#,0.0" ) & "M, net flows "
+    & FORMAT ( [Net Flows] / 1e6, "+$#,0.0;-$#,0.0" ) & "M, market change "
+    & FORMAT ( [Market Change] / 1e6, "+$#,0.0;-$#,0.0" ) & "M, total (ending AUM) "
+    & FORMAT ( [Ending AUM] / 1e6, "$#,0.0" ) & "M."
+```
+
+```dax
+Alt Tier =
+"Bar chart of " & SELECTEDVALUE ( dim_date[year] ) & " market change and net flows by client tier: "
+    & CONCATENATEX ( VALUES ( dim_client[client_tier] ),
+        dim_client[client_tier] & " " & FORMAT ( [Market Change] / 1e6, "$#,0.0;-$#,0.0" )
+            & "M and " & FORMAT ( [Net Flows] / 1e6, "$#,0.0;-$#,0.0" ) & "M",
+        "; ", [Market Change], DESC ) & "."
+```
+
+```dax
+Alt Region =
+"Bar chart of " & SELECTEDVALUE ( dim_date[year] ) & " market change and net flows by region: "
+    & CONCATENATEX ( VALUES ( dim_advisor[region] ),
+        dim_advisor[region] & " " & FORMAT ( [Market Change] / 1e6, "$#,0.0;-$#,0.0" )
+            & "M and " & FORMAT ( [Net Flows] / 1e6, "$#,0.0;-$#,0.0" ) & "M",
+        "; ", [Market Change], DESC ) & "."
+```
+
+```dax
+Alt Year Slicer =
+"Year slicer, set to " & SELECTEDVALUE ( dim_date[year], "multiple years" ) & "."
+```
+
+#### Page 2: subtitle and insight titles
+
+```dax
+Segment Subtitle =
+SELECTEDVALUE ( dim_client[client_tier], "All tiers" ) & " clients · "
+    & SELECTEDVALUE ( dim_date[year], "All years" )
+```
+
+```dax
+Title Trend =
+VAR tier = SELECTEDVALUE ( dim_client[client_tier], "All tiers" )
+VAR d1 = CALCULATE ( MIN ( fact_portfolio_snapshot[snapshot_date] ) )
+VAR d2 = CALCULATE ( MAX ( fact_portfolio_snapshot[snapshot_date] ) )
+VAR a1 = CALCULATE ( SUM ( fact_portfolio_snapshot[aum] ), fact_portfolio_snapshot[snapshot_date] = d1 )
+VAR a2 = CALCULATE ( SUM ( fact_portfolio_snapshot[aum] ), fact_portfolio_snapshot[snapshot_date] = d2 )
+RETURN
+    tier & " AUM " & IF ( a2 >= a1, "rose", "fell" ) & " from "
+        & FORMAT ( a1 / 1e9, "$0.00" ) & "B in " & FORMAT ( d1, "mmm" ) & " to "
+        & FORMAT ( a2 / 1e9, "$0.00" ) & "B in " & FORMAT ( d2, "mmm yyyy" )
+```
+
+```dax
+Title Top 10 =
+VAR segAUM =
+    CALCULATE ( [Ending AUM], REMOVEFILTERS ( dim_client[client_id] ), REMOVEFILTERS ( dim_client[is_active] ) )
+VAR top10AUM = [Ending AUM]
+RETURN
+    "Top 10 " & SELECTEDVALUE ( dim_client[client_tier], "" ) & " clients hold "
+        & FORMAT ( DIVIDE ( top10AUM, segAUM ), "0.0%" ) & " of the segment's AUM"
+```
+
+#### Page 2: dynamic alt text
+
+```dax
+Alt Segment KPI =
+"KPI table for " & SELECTEDVALUE ( dim_client[client_tier], "all tiers" ) & " clients, "
+    & SELECTEDVALUE ( dim_date[year] ) & ": Ending AUM " & FORMAT ( [Ending AUM], "$#,0" )
+    & "; Ending Clients " & FORMAT ( [Ending Clients], "#,0" )
+    & "; Avg AUM per Client " & FORMAT ( [Avg AUM per Client], "$#,0" )
+    & "; Fee Yield " & FORMAT ( [Fee Yield (bps)], "0.0" ) & " bps; AUM-Weighted Alpha "
+    & FORMAT ( [AUM-Weighted Alpha], "0.00%" ) & " (" & [Alpha Signal] & ")."
+```
+
+```dax
+Alt Trend =
+VAR tier = SELECTEDVALUE ( dim_client[client_tier], "all tiers" )
+VAR d1 = CALCULATE ( MIN ( fact_portfolio_snapshot[snapshot_date] ) )
+VAR d2 = CALCULATE ( MAX ( fact_portfolio_snapshot[snapshot_date] ) )
+VAR a1 = CALCULATE ( SUM ( fact_portfolio_snapshot[aum] ), fact_portfolio_snapshot[snapshot_date] = d1 )
+VAR a2 = CALCULATE ( SUM ( fact_portfolio_snapshot[aum] ), fact_portfolio_snapshot[snapshot_date] = d2 )
+RETURN
+    "Line chart of monthly " & tier & " AUM in " & SELECTEDVALUE ( dim_date[year] ) & ", from "
+        & FORMAT ( a1 / 1e6, "$#,0.0" ) & "M in " & FORMAT ( d1, "mmmm" ) & " to "
+        & FORMAT ( a2 / 1e6, "$#,0.0" ) & "M in " & FORMAT ( d2, "mmmm" ) & "."
+```
+
+```dax
+Alt Top 10 =
+VAR segAUM =
+    CALCULATE ( [Ending AUM], REMOVEFILTERS ( dim_client[client_id] ), REMOVEFILTERS ( dim_client[is_active] ) )
+VAR top10AUM = [Ending AUM]
+VAR t = TOPN ( 1, VALUES ( dim_client[client_id] ), [Ending AUM] )
+VAR nm = CONCATENATEX ( t, CALCULATE ( SELECTEDVALUE ( dim_client[first_name] ) & " " & SELECTEDVALUE ( dim_client[last_name] ) ), ", " )
+VAR amt = MAXX ( t, [Ending AUM] )
+RETURN
+    "Table of the top 10 " & SELECTEDVALUE ( dim_client[client_tier], "" ) & " clients by ending AUM in "
+        & SELECTEDVALUE ( dim_date[year] ) & ", with data bars. Largest: " & nm & " at "
+        & FORMAT ( amt, "$#,0" ) & ". Together they hold " & FORMAT ( top10AUM, "$#,0" ) & ", "
+        & FORMAT ( DIVIDE ( top10AUM, segAUM ), "0.0%" ) & " of the segment's AUM."
+```
