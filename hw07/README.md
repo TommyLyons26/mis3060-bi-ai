@@ -100,3 +100,41 @@ The script also checks that the prototype extract agrees with the reconciliation
 | Region = West | $4,556,108.98 | $167,274,901.02 | ✓ |
 
 The tiers and the regions each add up to the firm totals in Power BI: Net Flows $77,513,055.26 and Market Change $2,007,087,286.60.
+
+## Filter audit
+
+I checked the Filters pane for each page with nothing selected (page- and report-level filters), then selected each visual to see its visual-level filters, and checked the drill-through settings and every edited interaction. Fields that a visual uses automatically appear in its Filters pane as "is (All)"; these do not filter anything and are not listed below.
+
+**Report level (Filters on all pages):** none, on both pages.
+
+### Page 1: Growth Drivers
+
+| Filter / interaction | Level | Setting | Changes a number silently? |
+|---|---|---|---|
+| Page-level filters | Page | None | — |
+| Year slicer | Slicer | Single select, saved on 2024 | No. It is visible on the page, and every title and alt-text measure names the selected year. |
+| Year slicer list excludes 2020 | Visual (on the slicer) | Year is 2021, 2022, 2023, 2024 | No. It only removes 2020 from the dropdown, because 2020 has no prior-year balance (Ending AUM LY is blank and Market Change would be meaningless). No data is removed from any other visual. |
+| Risk Profile slicer | Slicer | Saved on All | No. It is visible and saved with nothing selected. |
+| Tier chart → KPI table, waterfall, region chart | Edited interaction | Filter | No. It only applies when the user clicks a tier, and the selected bar stays highlighted. The waterfall title updates to the filtered numbers. |
+| Region chart → KPI table, waterfall, tier chart | Edited interaction | Filter | No. Same as above, for a clicked region. |
+| Waterfall → all other visuals | Edited interaction | None | No. Clicking a waterfall step filters nothing. |
+| `Bridge Steps` table | Model | No relationship to any other table | No. It only names the waterfall's bars, so it cannot filter the measures. |
+
+### Page 2: Segment Detail
+
+| Filter / interaction | Level | Setting | Changes a number silently? |
+|---|---|---|---|
+| Page-level filters | Page | None | — |
+| Drill-through fields | Page (drill-through) | `dim_client[client_tier]` (required) and `dim_advisor[region]` (optional) | No. The page is only reached by drilling through, and the dynamic subtitle names the tier and year (e.g. "UHNW clients · 2024"). |
+| Keep all filters | Page (drill-through) | On | No. The year and risk profile carry over from Page 1, and the year is named in the subtitle. |
+| Top 10 table: Client ID | Visual | Top 10 by Ending AUM | No. The title states "Top 10", and its percentage is calculated against the whole segment, not just the ten rows shown. |
+| Top 10 table: is_active | Visual | is True | **Not in the saved 2024 view; yes in one older view.** See the note below. |
+| KPI table, AUM trend | Visual | No filters beyond the drill-through | No. They show the whole drilled-through segment. |
+
+**Note on `is_active`.** The filter keeps departed clients out of the top 10, because `Ending AUM` would otherwise show a departed client's last balance as if they were still a client. I checked its effect for every tier in every selectable year (2021–2024):
+- **2024, all tiers:** no effect. Every client in the unfiltered top 10 is active, so the table is the same with or without the filter.
+- **2021, Retail:** it hides one client. Client 1556 held $742,282 in December 2021 and was still a client at the end of 2021, but left the firm later. `is_active` describes a client's status today, not in the selected year, so in this one view the table drops a genuine top-10 client.
+
+The report is saved and reconciled on 2024, where the filter changes nothing. The 2021 Retail case is a known limitation of using a current-status flag on a historical view.
+
+**Conclusion:** no filter or interaction changes a reconciled number without the reader being able to see it. The only filter that can change what a visual shows without a visible cue is `is_active` on the top 10 table, and only for 2021 Retail. It does not affect any of the 2024 values reconciled above.
