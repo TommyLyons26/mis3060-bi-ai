@@ -1,5 +1,39 @@
 # MIS 3060 HW07: Where Did 2024 AUM Growth Come From?
 
+## Structure
+
+```
+hw07/
+├── README.md                     This file: structure, how to run, Claude Code findings, extract check, filter audit
+├── design_plan.md                Part A design plan (sections 1–4), prototype comparison (5),
+│                                 Claude-assisted formatting measures (6), changes from the plan (7)
+├── executive_summary.md          Part F executive summary with its audit table
+├── design/
+│   ├── page1_overview_wireframe.png         Page 1 wireframe
+│   ├── page2_segment_detail_wireframe.png   Page 2 wireframe
+│   └── prototypes/                          Claude prototypes of the flows vs. market split (4 options)
+├── scripts/
+│   ├── 00_make_extract.py        Builds data/growth_extract.csv from the Assignment 6 source CSVs
+│   └── 01_reconcile_kpis.py      Reconciles the Power BI KPIs against pandas; runs the extract check
+├── data/
+│   ├── growth_extract.csv        Year × client tier × region extract (75 rows)
+│   └── README.md                 Column definitions: balance vs. flow
+├── reports/
+│   ├── powerbi_values.csv        Power BI values read with a DAX query (measure, slice, value)
+│   ├── kpi_reconciliation.csv    Power BI vs. pandas, row by row (27 / 27 match)
+│   └── extract_check.csv         Extract summed to tier and region vs. the reconciliation (16 / 16 match)
+├── dashboard/
+│   ├── hw07.pbix                 Power BI report (about 22 MB, under GitHub's 100 MB limit)
+│   ├── page1.png                 Page 1 Growth Drivers, with slicer and filter state
+│   └── page2.png                 Page 2 Segment Detail after drilling through on UHNW, with drill-through state
+└── claude/
+    ├── design_critique.md        Part E critique log: suggestions, decisions, wrong claim, before/after
+    ├── before.png / after.png    Page 2 before and after the accepted changes (#4, #13)
+    └── before_page1.png / after_page1.png   Page 1 before and after (#1, #2, #3)
+```
+
+Source data: `../hw06/Wildcat Capital Clean/*.csv` (the same files the Assignment 6 script reads). Both scripts read these CSVs directly, not Power BI.
+
 ## Prototype extract
 
 `scripts/00_make_extract.py` builds `data/growth_extract.csv` with pandas from the same source files the Assignment 6 script reads (`../hw06/Wildcat Capital Clean/*.csv`), not from Power BI. The grain is one row per year × client tier × region (75 rows). Column definitions and balance/flow labels are in `data/README.md`.
