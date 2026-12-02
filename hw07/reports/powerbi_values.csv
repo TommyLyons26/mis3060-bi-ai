@@ -1,0 +1,28 @@
+measure,slice,value
+Market Change,Region=Mid-Atlantic | Year=2024,598795967.58
+Net Flows,Region=Mid-Atlantic | Year=2024,22187226.96
+Market Change,Region=Midwest | Year=2024,58661621.6100001
+Net Flows,Region=Midwest | Year=2024,1799229.7
+Market Change,Region=Northeast | Year=2024,703081496.099995
+Net Flows,Region=Northeast | Year=2024,32200393.44
+Market Change,Region=Southeast | Year=2024,479273300.289992
+Net Flows,Region=Southeast | Year=2024,16770096.18
+Market Change,Region=West | Year=2024,167274901.02
+Net Flows,Region=West | Year=2024,4556108.98
+Market Change,Tier=HNW | Year=2024,393139597.649998
+Net Flows,Tier=HNW | Year=2024,25227406.26
+Market Change,Tier=Retail | Year=2024,41472801.6100003
+Net Flows,Tier=Retail | Year=2024,44184047.61
+Alpha Signal,Tier=UHNW | Year=2024,In line
+AUM-Weighted Alpha,Tier=UHNW | Year=2024,0.014096625253
+Avg AUM per Client,Tier=UHNW | Year=2024,39539337.8140984
+Ending AUM,Tier=UHNW | Year=2024,9647598426.64
+Ending Clients,Tier=UHNW | Year=2024,244
+Fee Yield (bps),Tier=UHNW | Year=2024,36.142212849272
+Market Change,Tier=UHNW | Year=2024,1572474887.34
+Net Flows,Tier=UHNW | Year=2024,8101601.39
+AUM YoY %,Year=2024,0.195829579764
+Ending AUM,Year=2024,12729572078.86
+Market Change,Year=2024,2007087286.59999
+Net Flows,Year=2024,77513055.26
+Organic Growth Rate,Year=2024,0.007281659095
