@@ -253,10 +253,10 @@ RETURN
 ```dax
 Alt KPI =
 "KPI table for " & SELECTEDVALUE ( dim_date[year] ) & ": Ending AUM "
-    & FORMAT ( [Ending AUM], "$#,0" ) & ", " & FORMAT ( [AUM YoY %], "0.0%" )
+    & FORMAT ( [Ending AUM], "$#,0" ) & ", " & FORMAT ( [AUM YoY %], "0.00%" )
     & " vs prior year; Net Flows " & FORMAT ( [Net Flows], "$#,0;-$#,0" )
     & "; Market Change " & FORMAT ( [Market Change], "$#,0;-$#,0" )
-    & "; Organic Growth Rate " & FORMAT ( [Organic Growth Rate], "0.0%" ) & "."
+    & "; Organic Growth Rate " & FORMAT ( [Organic Growth Rate], "0.00%" ) & "."
 ```
 
 ```dax
