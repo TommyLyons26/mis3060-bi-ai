@@ -361,3 +361,20 @@ RETURN
         & FORMAT ( amt, "$#,0" ) & ". Together they hold " & FORMAT ( top10AUM, "$#,0" ) & ", "
         & FORMAT ( DIVIDE ( top10AUM, segAUM ), "0.0%" ) & " of the segment's AUM."
 ```
+
+---
+
+## 7. Changes from the plan
+
+Sections 1–4 are the plan as written before building in Power BI. The finished report differs in the places below.
+
+| Planned | Built | Why |
+|---|---|---|
+| KPI cards (3 cards; Organic Growth Rate as a reference label) | One-row KPI table with 5 columns, including Organic Growth Rate | Card (new) wouldn't display in my Power BI. Part B also lists Organic Growth Rate as its own KPI. |
+| V5 line chart of AUM 2020–2024 on Page 1 | Dropped | Not required by Part B, and Page 1 was already at 8 objects (past 5 ± 2). |
+| No caveat on Page 1 | Market Change caveat text box under the waterfall | Required by Part B. |
+| Year slicer 2021–2024, risk-profile slicer | As planned | — |
+| Page 2: repeated bridge KPIs, advisor scatter (D4), advisor table (D5) | KPI table (Ending AUM, Ending Clients, Avg AUM per Client, Fee Yield, Alpha + Alpha Signal), monthly AUM trend, top 10 clients table with data bars, dynamic subtitle | Part C specified the Page 2 content. |
+| Drill-through on client tier and region | As planned (region kept as the optional field) | — |
+| Static insight titles in the wireframes | Dynamic titles and alt text from DAX measures (section 6) | Titles stay correct when the slicers change, and dynamic alt text is needed for full marks. |
+| Edited interactions (tier/region → Filter, waterfall → None) | As planned | — |
