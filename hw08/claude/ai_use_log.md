@@ -185,3 +185,27 @@ Before running it, Claude Code checked the two numbers the page states about the
 | 3 | **`read_text()` has no try/except**, so a summary file that exists but cannot be read would show an error instead of the info box. | True, but the file will be my own markdown file in the repo, so this is very unlikely. | **No change.** |
 | 4 | **"Every KPI is computed in `wildcat/metrics.py`" is not quite precise**, because Gap vs firm and Flag are calculated in `advisor_explorer.py`. Claude Code also listed Alpha Signal as page-level logic, then in the same sentence correctly said it comes from `alpha_signal()` in `metrics.py`. | Partly right. Gap vs firm is the difference of two `fee_yield_bps()` results, and Flag is a label applied to that gap in the page (`flag()`, `FLAG_BPS = 3`). The 10 other KPIs, Alpha Signal included, come from `metrics.py`. The same point came up in Review 5, point 6. | **No change.** The underlying fee yields come from `metrics.py`; the page only subtracts them and labels the result. |
 | 5 | **The thresholds in the definitions table are typed twice**: ±3 bps (also `FLAG_BPS` in `advisor_explorer.py`) and ±2% (also in `alpha_signal()`), with nothing keeping them in sync. | Confirmed they match the code today: `FLAG_BPS = 3` and `alpha >= 0.02` / `alpha <= -0.02`. | **No change.** |
+
+---
+
+## Review 9: `tests/test_metrics.py`
+
+**Claude Code's summary:** a `pytest` suite run from `hw08/` with `pytest -q`. The empty `conftest.py` makes `hw08/` the root, so `wildcat` can be imported. Two module-scoped fixtures build the monthly table once: `monthly`, and `year_2024` made from it. The tests check the metrics functions against values that were not produced by this code: the ICE 13 Checkpoint 2b output and my Assignment 6 reconciliation (`hw06/reports/measure_reconciliation.csv`). They cover:
+- 2024 Ending AUM, Total fees, Net flows and Effective fee rate
+- the 2024 growth split
+- the UHNW segment
+- the trap that Ending AUM is not the sum of monthly AUM
+- 2020 having no prior year
+
+**Run result (Claude Code):** all 8 tests passed (`pytest -q` and `pytest -v`), with no errors or warnings.
+
+| # | What Claude Code flagged | How I checked it | What I did |
+|---|---|---|---|
+| 1 | **`test_total_fees_2024` only checks the formatted "$48.7M"**, so it would pass for anything from about $48.65M to $48.75M, unlike the cent-level checks for Ending AUM and Net Flows. | True. The test matches Checkpoint 2b at the rounding the checkpoint states ($48.7M). | **No change.** The assignment asks for the Checkpoint 2b values, and the test checks them as given. |
+| 2 | **No tests for `weighted_alpha`, `alpha_signal`, `pct_change` or the edge cases of `money`.** | True. These functions are not called in the test file. The assignment's required tests (Checkpoint 2b values, growth split, one segment, the trap test and the first year) are all covered. | **No change.** Not required. |
+| 3 | **No tests for empty tables** (e.g. `ending_aum` of an empty table returning 0). | True. The pages already stop with a warning before calling the metrics on empty data. | **No change.** Not required. |
+| 4 | **AUM YoY % (the "+19.6% vs 2023" on the Ending AUM card) has no direct test.** | True: `test_growth_split_2024` checks Ending AUM LY, Market Change and Organic Growth Rate, but not `aum_yoy_pct`. | **No change.** Not required. |
+| 5 | **Module-scoped fixtures are shared**, so a future test that changed the table in place could affect later tests. | Correct, but every current test only reads the data. | **No change.** |
+| 6 | Dollar values use a 1-cent tolerance and rates a tighter one. | Claude Code noted this is intended and good practice. | **No change.** |
+
+**Something Claude Code got wrong:** in its review it said the file has 7 tests and predicted "7 passed". The file has 8 test functions, and the run showed 8 passed; Claude Code corrected its count after running.
