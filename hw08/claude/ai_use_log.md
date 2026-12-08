@@ -209,3 +209,28 @@ Before running it, Claude Code checked the two numbers the page states about the
 | 6 | Dollar values use a 1-cent tolerance and rates a tighter one. | Claude Code noted this is intended and good practice. | **No change.** |
 
 **Something Claude Code got wrong:** in its review it said the file has 7 tests and predicted "7 passed". The file has 8 test functions, and the run showed 8 passed; Claude Code corrected its count after running.
+
+---
+
+## Review 10: the whole `hw08/` folder (final check)
+
+**Prompt to Claude Code:** "Review the whole `hw08/` folder as a final check before submission. Don't change any files. Check: (1) balances vs flows: Ending AUM and clients are only ever taken at the last month (never summed across months); net flows and fees are summed; ratios are recomputed from sums, never averaged; (2) caching: the CSVs are read once (`@st.cache_data`) and no page re-reads the data or mutates the cached DataFrames; (3) empty states: every page handles an empty selection with a message instead of an error; (4) deployment readiness: `requirements.txt`, relative paths, `.gitignore` keeps `.venv/` out, the theme `config.toml` at the repo root, and the live app. For each finding, say what it is, where it is, and whether it's a real problem."
+
+**What Claude Code confirmed:**
+- **Balances vs flows:** every balance (Ending AUM, clients, AUM-Weighted Alpha) goes through `_last_month()` in `metrics.py`; fees and net flows are summed; both fee rates sum first and divide once; the trend lines sum within each month, not across months; and the Client Explorer sums one year-end row per client.
+- **Caching:** the CSVs are read only inside the cached `load_data()`; no page re-reads them, and every in-place write is on a derived copy, never on the cached tables.
+- **Empty states:** the pages stop with a message when there are no tiers or regions, on 2020 (Growth Overview), when page filters leave no clients, or when the selected advisor has no data.
+- **Deployment:** the paths are relative to the code files, `.venv/` is not tracked, and the live app at https://wildcat-capital-tommy.streamlit.app shows the same numbers as the local app ($12.73B, +19.6%, $77.5M, $2.01B, 0.73%).
+
+| # | What Claude Code flagged | How I checked it | What I did |
+|---|---|---|---|
+| 1 | **The advisor gap-chart caption hard-codes "(largest five shown here…)"**, which is wrong when fewer than five advisors remain; Claude Code called this "the only functional bug". | Out of date: this was fixed in Review 6. `advisor_explorer.py` now counts the advisors it lists and says "(all N advisors shown)" when there are five or fewer. Claude Code described the old code instead of the current file. | **Already fixed** (Review 6). |
+| 2 | **`pytest` is not in `requirements.txt`** although `tests/test_metrics.py` imports it. | The assignment says pytest "is only for local testing and does not need to be listed". The README's run instructions include `pip install pytest`. | **Won't fix.** Not required, and the deployed app does not use it. |
+| 3 | **`hw08/.gitignore` starts with a UTF-8 BOM** (a hidden marker character) and repeats some rules from the root `.gitignore`. | True: the file starts with the bytes `ef bb bf`. But git still reads line 1 correctly (`git check-ignore` matches `__pycache__/` from line 1, and `.venv/` from line 5). | **Won't fix.** Harmless: the ignore rules work. |
+| 4 | **The theme `config.toml`**: Claude Code said a config is "never placed literally at a bare repo root" and read the assignment as meaning `hw08/.streamlit/`. | Wrong. The assignment asks for `mis3060-bi-ai/.streamlit/config.toml`, because Community Cloud starts the app from the repo root and Streamlit reads `.streamlit/config.toml` from the folder it is started in. That file exists (Part E), and the deployed app shows the blue theme. | **No change.** |
+| 5 | `effective_fee_rate_bps` and `fee_yield_bps` do not check that their input covers one year. | True, but every caller filters to the selected year first. | **Won't fix.** A design note, not a bug. |
+| 6 | `load_tables()` adds the advisor's full name to `dim_advisor` in place. | It edits a freshly read table inside `load_tables()`, before the result is cached, so the cached data is never changed. | **Won't fix.** |
+
+**Something Claude Code got wrong:**
+- Its top finding (#1) was a bug that had already been fixed. It reported the old caption code from its earlier session rather than reading the current file.
+- Its point about the theme location (#4) misread the assignment: the root copy is required for Community Cloud, and it exists.
