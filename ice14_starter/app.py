@@ -85,6 +85,38 @@ if s["mentions"] == 0:
                "Try a shorter holding period or more analysts.")
     st.stop()
 
+# ---------- how to read this (for non-finance readers) ------------------------------------------
+with st.expander("📖 How to read this (no finance background needed)"):
+    st.markdown(f"""
+**The experiment.** Every weekday, guests on CNBC's *Halftime Report* end the show with one stock they like:
+their "Final Trade". This app pretends you put **$1,000** into every one of those picks in 2025 and asks
+whether you would have done better than the simplest alternative: putting the same money into **SPY**.
+
+**What is SPY?** A single fund that owns the 500 biggest US companies, basically "the whole stock market".
+Most professionals fail to beat it, so it is the standard yardstick. To be fair, SPY is bought and sold on
+**exactly the same days** as each pick.
+
+**Holding period.** How long each pick is held before we check the result (chosen in the sidebar).
+"Trading days" are days the stock market was open; about 21 make a month, 252 make a year.
+
+**The numbers on the cards**
+- **Average return:** how much a typical $1,000 grew or shrank. 10% means $1,000 became $1,100.
+- **vs SPY (the small coloured number):** the pick's return *minus* SPY's return over the same dates,
+  called **excess return**. Green and positive means the picks beat the market; red and negative means
+  you would have done better just buying SPY.
+- **Beat SPY:** the share of picks that did better than SPY. Above 50% means most picks won; below 50%
+  means most lost to the market.
+- **Total P&L:** "profit and loss", the dollars gained or lost across all picks combined.
+
+**Right now, with your filters:** the average pick returned **{pct(s['avg_return'])}** while SPY returned
+**{pct(s['avg_spy_return'])}** over the same dates, so the excess is **{s['avg_excess']:+.1%}**.
+**{pct(s['hit_rate'])}** of picks beat SPY. A pick can still make money (positive return) and lose to the
+market (negative excess). That is the key thing this app measures.
+
+**Fine print.** Prices include dividends. Picks are bought at the closing price on the episode day (or the
+next day the market was open). Picks that have not been held long enough yet are left out.
+""")
+
 # ---------- KPI cards -------------------------------------------------------------------------
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Mentions included", f"{s['mentions']:,}", border=True)
@@ -97,7 +129,7 @@ c4.metric("Total P&L ($1,000 each)", money(s["pnl"]), border=True,
           help=f"{s['mentions']:,} mentions × $1,000 = {money(s['mentions'] * market.STAKE)} invested.")
 
 # ---------- tabs ------------------------------------------------------------------------------
-tab1, tab2, tab3, tab4 = st.tabs(["Holding period", "Follow the picks", "Analysts", "Mentions"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs(["Holding period", "Follow the picks", "Analysts", "Mentions", "Ticker lookup"])
 
 # 1) Holding period ----------------------------------------------------------------------------
 with tab1:
@@ -222,6 +254,65 @@ with tab4:
         st.dataframe(r, hide_index=True, width="stretch", column_config=table_cfg)
         st.download_button("Download CSV", r.to_csv(index=False).encode("utf-8"),
                            file_name=f"final_trades_{horizon_days or 'latest'}.csv", mime="text/csv")
+
+# 5) Ticker lookup -----------------------------------------------------------------------------
+with tab5:
+    counts = trades["ticker"].value_counts()
+    options = list(counts.index)                         # most-mentioned first
+    pick = st.selectbox("Search a ticker (type to search)", options,
+                        format_func=lambda t: f"{t} - {trades.loc[trades['ticker'] == t, 'company'].iloc[0]} "
+                                              f"({counts[t]} mention{'s' if counts[t] != 1 else ''})")
+    t_trades = trades[trades["ticker"] == pick].sort_values("episode_date")
+    t_scored = r[r["ticker"] == pick]
+    t_sum = market.summary(t_scored)
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Times picked", f"{len(t_trades)}", border=True,
+              help=f"{t_sum['mentions']} of them have reached {horizon_label.lower()}.")
+    k2.metric("Picked by", f"{t_trades['guest'].nunique()} analyst{'s' if t_trades['guest'].nunique() != 1 else ''}",
+              border=True, help=", ".join(sorted(t_trades["guest"].unique())))
+    if t_sum["mentions"]:
+        k3.metric("Average return", pct(t_sum["avg_return"]),
+                  delta=f"{t_sum['avg_excess']:+.1%} vs SPY", border=True)
+        k4.metric("Beat SPY", f"{int(t_scored['beat_spy'].sum())} of {t_sum['mentions']}", border=True)
+    else:
+        k3.metric("Average return", "n/a", border=True, help="No pick has reached the holding period yet.")
+        k4.metric("Beat SPY", "n/a", border=True)
+
+    # price chart with a marker on every day it was picked
+    t_prices = prices[prices["ticker"] == pick].sort_values("date")
+    if t_prices.empty:
+        st.warning(f"There is no price data for {pick}, so its picks cannot be scored.")
+    else:
+        if t_sum["mentions"]:
+            verdict = "beat" if t_sum["avg_excess"] > 0 else "trailed"
+            title = (f"{pick} was picked {len(t_trades)} time{'s' if len(t_trades) != 1 else ''}; on average it "
+                     f"{verdict} SPY by {abs(t_sum['avg_excess']):.1%} over {horizon_label.lower()}")
+        else:
+            title = f"{pick} was picked {len(t_trades)} time(s); none has reached {horizon_label.lower()} yet"
+        fig = px.line(t_prices, x="date", y="close", title=title, color_discrete_sequence=[GREY])
+        marks = t_trades.merge(t_prices, left_on="episode_date", right_on="date", how="left")
+        marks["close"] = marks["close"].fillna(
+            marks["episode_date"].map(lambda d: t_prices.loc[t_prices["date"] >= d, "close"].head(1).squeeze()
+                                      if (t_prices["date"] >= d).any() else None))
+        fig.add_scatter(x=marks["episode_date"], y=marks["close"], mode="markers", name="Picked on air",
+                        marker=dict(color=ORANGE, size=10, line=dict(color="white", width=1)),
+                        text=marks["guest"], hovertemplate="%{x|%b %d, %Y}<br>%{text}<extra></extra>")
+        fig.update_layout(xaxis_title="", yaxis_title="Price ($)", yaxis_tickprefix="$", legend_title_text="")
+        st.plotly_chart(fig, width="stretch")
+
+    # every pick of this ticker, scored or not yet
+    detail = t_trades[["mention_id", "episode_date", "guest"]].merge(
+        t_scored[["mention_id", "entry_date", "exit_date", "return", "spy_return", "excess", "pnl", "beat_spy"]],
+        on="mention_id", how="left")
+    detail["status"] = detail["return"].map(lambda x: "scored" if pd.notna(x) else "not scored yet")
+    st.dataframe(detail.drop(columns="mention_id"), hide_index=True, width="stretch",
+                 column_config={"episode_date": st.column_config.DateColumn(format="YYYY-MM-DD"),
+                                "entry_date": st.column_config.DateColumn(format="YYYY-MM-DD"),
+                                "exit_date": st.column_config.DateColumn(format="YYYY-MM-DD"),
+                                "return": PCT, "spy_return": PCT, "excess": PCT, "pnl": USD})
+    st.caption("Orange dots mark each day the stock was picked on air. \"Not scored yet\" means the pick has not "
+               "been held for the chosen holding period, or a price is missing.")
 
 # ---------- footer ----------------------------------------------------------------------------
 st.info("Educational analysis, not investment advice.")
