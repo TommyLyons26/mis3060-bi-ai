@@ -8,6 +8,7 @@ from datetime import date
 
 import pandas as pd
 import plotly.express as px
+import plotly.io as pio
 import streamlit as st
 
 import market
@@ -25,7 +26,53 @@ def pct(x: float) -> str:
     return "n/a" if pd.isna(x) else f"{x:.1%}"
 
 
-BLUE, ORANGE, GREY = "#1F5FA8", "#E8833A", "#9AA0A6"
+# Business-TV colour scheme: deep navy, broadcast blue, orange and gold accents
+NAVY, BLUE, ORANGE, GOLD, GREY = "#0B1F3A", "#005594", "#F37021", "#FCB711", "#8A94A6"
+UP, DOWN = "#0DB14B", "#E4002B"                           # green / red for the ticker tape
+FONT = "Helvetica Neue, Arial, sans-serif"
+
+# Every Plotly chart: clean white background, bold navy titles, the same font
+_tmpl = pio.templates["plotly_white"]
+_tmpl.layout.font = dict(family=FONT, color=NAVY)
+_tmpl.layout.title = dict(font=dict(family=FONT, size=17, color=NAVY, weight="bold"))
+_tmpl.layout.colorway = [BLUE, ORANGE, GOLD, GREY]
+pio.templates["tv"] = _tmpl
+px.defaults.template = "tv"
+
+st.markdown(f"""
+<style>
+  html, body, [class*="css"] {{ font-family: {FONT}; }}
+  /* broadcast header */
+  .tv-banner {{ background: linear-gradient(90deg, {NAVY} 0%, {BLUE} 100%); color: white;
+               padding: 18px 24px 14px; border-radius: 6px; border-bottom: 5px solid {GOLD}; }}
+  .tv-banner h1 {{ color: white; font-size: 2.1rem; font-weight: 800; letter-spacing: 1px;
+                  text-transform: uppercase; margin: 0; padding: 0; }}
+  .tv-banner p {{ color: #DCE6F2; margin: 4px 0 0; font-size: 1rem; }}
+  .tv-badge {{ display: inline-block; font-size: .75rem; font-weight: 800; letter-spacing: 1px;
+              padding: 2px 9px; border-radius: 3px; margin-left: 10px; vertical-align: middle; }}
+  .tv-live {{ background: {DOWN}; color: white; }}
+  .tv-snap {{ background: {GOLD}; color: {NAVY}; }}
+  /* scrolling ticker tape */
+  .tape {{ background: {NAVY}; overflow: hidden; white-space: nowrap; border-radius: 0 0 6px 6px;
+          padding: 7px 0; margin: -2px 0 10px; font-weight: 700; font-size: .95rem; }}
+  .tape-inner {{ display: inline-block; padding-left: 100%; animation: tape 90s linear infinite; }}
+  .tape:hover .tape-inner {{ animation-play-state: paused; }}
+  .tape span {{ margin: 0 22px; color: white; }}
+  .tape .up {{ color: {UP}; }} .tape .down {{ color: {DOWN}; }}
+  @keyframes tape {{ 0% {{ transform: translateX(0); }} 100% {{ transform: translateX(-100%); }} }}
+  /* KPI cards */
+  [data-testid="stMetric"] {{ border-top: 4px solid {BLUE} !important; background: #F7F9FC; }}
+  [data-testid="stMetricLabel"] p {{ text-transform: uppercase; letter-spacing: .5px; font-weight: 700;
+                                    color: {NAVY}; font-size: .8rem; }}
+  [data-testid="stMetricValue"] {{ font-weight: 800; color: {NAVY}; }}
+  /* tabs */
+  [data-testid="stTab"] p {{ text-transform: uppercase; font-weight: 700; letter-spacing: .5px; }}
+  /* sidebar */
+  [data-testid="stSidebar"] {{ background: {NAVY}; }}
+  [data-testid="stSidebar"] h2, [data-testid="stSidebar"] label p,
+  [data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {{ color: white !important; }}
+</style>
+""", unsafe_allow_html=True)
 PCT = st.column_config.NumberColumn(format="percent")     # 0.123 shows as 12.30%
 USD = st.column_config.NumberColumn(format="dollar")      # -1041 shows as -$1,041.00
 
@@ -55,9 +102,15 @@ prices, source = load_prices(tickers, live)
 last_price_date = prices["date"].max()
 
 # ---------- title and captions ----------------------------------------------------------------
-st.title("📈 Final Trades Scorecard")
-st.markdown("Would buying every 2025 CNBC Halftime Report **Final Trade** have beaten simply buying **SPY**? "
-            f"$1,000 per mention, held for **{horizon_label.lower()}**.")
+badge = ('<span class="tv-badge tv-live">● LIVE</span>' if source.startswith("live")
+         else '<span class="tv-badge tv-snap">SNAPSHOT</span>')
+st.markdown(f"""
+<div class="tv-banner">
+  <h1>📈 Final Trades Scorecard {badge}</h1>
+  <p>Would buying every 2025 <i>Halftime Report</i> Final Trade have beaten simply buying <b>SPY</b>?
+     $1,000 per mention, held for <b>{horizon_label.lower()}</b>.</p>
+</div>
+""", unsafe_allow_html=True)
 
 trades = trades_all[trades_all["guest"].isin(analysts)]
 if trades.empty:
@@ -84,6 +137,16 @@ if s["mentions"] == 0:
     st.warning("None of the selected mentions have reached this holding period yet. "
                "Try a shorter holding period or more analysts.")
     st.stop()
+
+# ---------- ticker tape: most-picked tickers, average excess vs SPY ---------------------------------
+tape = [(t, market.summary(g)) for t, g in r.groupby("ticker")]
+tape = sorted(tape, key=lambda x: -x[1]["mentions"])[:40]
+items = "".join(
+    f'<span>{t} <span class="{"up" if v["avg_excess"] >= 0 else "down"}">'
+    f'{"▲" if v["avg_excess"] >= 0 else "▼"} {v["avg_excess"]:+.1%}</span></span>' for t, v in tape)
+st.markdown(f'<div class="tape"><div class="tape-inner">'
+            f'<span style="color:{GOLD}">FINAL TRADES vs SPY · {horizon_label.upper()}</span>{items}</div></div>',
+            unsafe_allow_html=True)
 
 # ---------- how to read this (for non-finance readers) ------------------------------------------
 with st.expander("📖 How to read this (no finance background needed)"):
@@ -316,3 +379,5 @@ with tab5:
 
 # ---------- footer ----------------------------------------------------------------------------
 st.info("Educational analysis, not investment advice.")
+st.caption("Student project for MIS 3060. Not affiliated with, endorsed by or sponsored by CNBC or NBCUniversal. "
+           "Show and network names are used only to describe the data source.")
